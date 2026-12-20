@@ -1,0 +1,13 @@
+$kind: http-request
+name: http://localhost:8080/todos
+description: ""
+url: http://localhost:8080/todos
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"title\":\"купить грамм\"\r
+
+    }"
+order: 1000

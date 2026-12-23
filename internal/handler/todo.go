@@ -102,6 +102,41 @@ func (h *TodoHandler) Update(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(todo)
 
 }
+func (h *TodoHandler) Patch(w http.ResponseWriter, r *http.Request) {
+	id, err := makeId(r)
+	if err != nil {
+		http.Error(w, "Invalid ID", http.StatusBadRequest)
+		return
+	}
+	var input domain.TodoPointer
+	input.ID = &id
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	todo, err := h.svc.PatchUpdate(r.Context(), input)
+	if err != nil {
+		if errors.Is(err, service.ErrEmptyDescription) ||
+			errors.Is(err, service.ErrEmptyTitle) ||
+			errors.Is(err, service.ErrPointer) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if errors.Is(err, service.ErrNotFound) {
+			http.Error(w, "Not found", http.StatusNotFound)
+			return
+		}
+
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(todo)
+
+}
 func (h *TodoHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	id, err := makeId(r)
@@ -121,5 +156,23 @@ func (h *TodoHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
-
+}
+func (h *TodoHandler) GetById(w http.ResponseWriter, r *http.Request) {
+	id, err := makeId(r)
+	if err != nil {
+		http.Error(w, "Invalid ID", http.StatusBadRequest)
+		return
+	}
+	todo, err := h.svc.GetByID(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, service.ErrNotFound) {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(todo)
 }

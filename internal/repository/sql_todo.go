@@ -63,9 +63,34 @@ func (r *PostgresRepository) GetAllTodos(ctx context.Context) ([]domain.Todo, er
 	}
 	return todos, nil
 }
-func (r *PostgresRepository) UpdateTodo(ctx context.Context, todo domain.Todo) (domain.Todo, error) {
+func (r *PostgresRepository) GetByID(ctx context.Context, id int) (domain.Todo, error) {
+	var todo domain.Todo
+	err := r.pool.QueryRow(ctx, "SELECT id,title,description,completed FROM api_json WHERE id= $1", id).Scan(&todo.ID, &todo.Title, &todo.Description, &todo.Completed)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.Todo{}, ErrNotFound
+		}
+		return domain.Todo{}, err
+	}
+
+	return todo, nil
+}
+func (r *PostgresRepository) PutTodo(ctx context.Context, todo domain.Todo) (domain.Todo, error) {
 	var output domain.Todo
 	err := r.pool.QueryRow(ctx, "UPDATE api_json SET title = $1, description = $2, completed = $3 WHERE id = $4 RETURNING id,title,description,completed;", todo.Title, todo.Description, todo.Completed, todo.ID).Scan(&output.ID, &output.Title, &output.Description, &output.Completed)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.Todo{}, ErrNotFound
+		}
+		return domain.Todo{}, err
+	}
+	return output, nil
+}
+func (r *PostgresRepository) PatchTodo(ctx context.Context, todo domain.TodoPointer) (domain.Todo, error) {
+	var output domain.Todo
+	err := r.pool.QueryRow(ctx, "UPDATE api_json SET title = COALESCE($1,title), description = COALESCE($2,description), completed = COALESCE($3,completed) WHERE id = $4 RETURNING id,title,description,completed;", todo.Title, todo.Description, todo.Completed, todo.ID).Scan(&output.ID, &output.Title, &output.Description, &output.Completed)
 
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
